@@ -5,8 +5,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -28,10 +28,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -50,6 +56,16 @@ fun FloatingPillBottomBar(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val tabs = remember { NavTab.values().toList() }
+    val currentTabState = rememberUpdatedState(currentTab)
+    val onSelectState = rememberUpdatedState(onTabSelected)
+
+    fun select(tab: NavTab) {
+        if (currentTabState.value != tab) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onSelectState.value(tab)
+        }
+    }
 
     Box(
         modifier = modifier
@@ -57,71 +73,60 @@ fun FloatingPillBottomBar(
             .padding(bottom = 14.dp, start = 20.dp, end = 20.dp),
         contentAlignment = Alignment.Center
     ) {
+        // A single shadow (the Surface's own). The extra Modifier.shadow() that used to sit on top
+        // doubled the blur work on every frame of the tab animations.
         Surface(
             shape = PillShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
             shadowElevation = 10.dp,
             tonalElevation = 6.dp,
-            modifier = Modifier
-                .shadow(16.dp, shape = PillShape, ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
-                .testTag("floating_bottom_bar")
+            modifier = Modifier.testTag("floating_bottom_bar")
         ) {
             Row(
                 modifier = Modifier
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    // Press, then hold and slide across the bar: the tab under the finger is selected
+                    // live. A plain tap is just a press + release on one slot. The bar is split into
+                    // equal slots so the hit area stays stable while the selected pill grows.
+                    .pointerInput(tabs) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            fun tabAt(x: Float): NavTab {
+                                val slot = (x / size.width * tabs.size).toInt().coerceIn(0, tabs.size - 1)
+                                return tabs[slot]
+                            }
+                            select(tabAt(down.position.x))
+                            down.consume()
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull() ?: break
+                                if (!change.pressed) break
+                                select(tabAt(change.position.x))
+                                change.consume()
+                            }
+                        }
+                    },
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                PillNavItem(
-                    tab = NavTab.TODAY,
-                    icon = Icons.Rounded.Today,
-                    isSelected = currentTab == NavTab.TODAY,
-                    onClick = {
-                        if (currentTab != NavTab.TODAY) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onTabSelected(NavTab.TODAY)
-                        }
-                    }
-                )
-
-                PillNavItem(
-                    tab = NavTab.CALENDAR,
-                    icon = Icons.Rounded.CalendarMonth,
-                    isSelected = currentTab == NavTab.CALENDAR,
-                    onClick = {
-                        if (currentTab != NavTab.CALENDAR) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onTabSelected(NavTab.CALENDAR)
-                        }
-                    }
-                )
-
-                PillNavItem(
-                    tab = NavTab.NOTES,
-                    icon = Icons.Rounded.Description,
-                    isSelected = currentTab == NavTab.NOTES,
-                    onClick = {
-                        if (currentTab != NavTab.NOTES) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onTabSelected(NavTab.NOTES)
-                        }
-                    }
-                )
-
-                PillNavItem(
-                    tab = NavTab.SETTINGS,
-                    icon = Icons.Rounded.Settings,
-                    isSelected = currentTab == NavTab.SETTINGS,
-                    onClick = {
-                        if (currentTab != NavTab.SETTINGS) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onTabSelected(NavTab.SETTINGS)
-                        }
-                    }
-                )
+                tabs.forEach { tab ->
+                    PillNavItem(
+                        tab = tab,
+                        icon = tab.barIcon(),
+                        isSelected = currentTab == tab,
+                        onClick = { select(tab) }
+                    )
+                }
             }
         }
     }
+}
+
+private fun NavTab.barIcon(): ImageVector = when (this) {
+    NavTab.TODAY -> Icons.Rounded.Today
+    NavTab.CALENDAR -> Icons.Rounded.CalendarMonth
+    NavTab.NOTES -> Icons.Rounded.Description
+    NavTab.SETTINGS -> Icons.Rounded.Settings
 }
 
 @Composable
@@ -131,8 +136,6 @@ private fun PillNavItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-
     val containerColor by animateColorAsState(
         targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
         animationSpec = tween(
@@ -165,11 +168,11 @@ private fun PillNavItem(
             .height(48.dp)
             .clip(PillShape)
             .background(containerColor)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
+            .semantics(mergeDescendants = true) {
+                role = Role.Tab
+                selected = isSelected
+                onClick { onClick(); true }
+            }
             .padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center
     ) {
