@@ -396,7 +396,7 @@ fun TaskCard(
                     }
                 }
 
-                val checklistItems = ChecklistItem.decodeList(task.checklistJson)
+                val checklistItems = remember(task.checklistJson) { ChecklistItem.decodeList(task.checklistJson) }
                 if (checklistItems.isNotEmpty() && !task.isLocked) {
                     val doneCount = checklistItems.count { it.isDone }
                     val totalCount = checklistItems.size

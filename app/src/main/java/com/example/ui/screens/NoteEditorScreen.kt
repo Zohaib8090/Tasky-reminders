@@ -101,6 +101,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -221,6 +222,21 @@ fun NoteEditorScreen(
             attachmentsJson = AttachmentItem.encodeList(attachments)
         )
         viewModel.saveEditorNote(currentNote)
+    }
+
+    // Typing is saved after a short pause instead of on every keystroke, so each key press
+    // no longer triggers a DB write plus a re-emit/recompute of every list flow.
+    var typingDirty by remember(note?.id) { mutableStateOf(false) }
+    val latestPersist by rememberUpdatedState { persistChanges() }
+    LaunchedEffect(title, content) {
+        if (typingDirty) {
+            delay(500)
+            typingDirty = false
+            latestPersist()
+        }
+    }
+    DisposableEffect(note?.id) {
+        onDispose { if (typingDirty) { typingDirty = false; latestPersist() } }
     }
 
     // Dialog & Interaction states
@@ -572,7 +588,7 @@ fun NoteEditorScreen(
                     value = title,
                     onValueChange = {
                         title = it
-                        persistChanges()
+                        typingDirty = true
                     },
                     textStyle = TextStyle(
                         fontSize = 28.sp,
@@ -649,7 +665,7 @@ fun NoteEditorScreen(
                     value = content,
                     onValueChange = {
                         content = it
-                        persistChanges()
+                        typingDirty = true
                     },
                     textStyle = TextStyle(
                         fontSize = 16.sp,

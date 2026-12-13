@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -303,7 +304,7 @@ class TaskViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // First note preview cache for all tasks: map taskId -> note preview text
-    val taskNotePreviews: StateFlow<Map<Long, String>> = allNotes.combine(allTasks) { notes, _ ->
+    val taskNotePreviews: StateFlow<Map<Long, String>> = allNotes.map { notes ->
         notes.filter { it.taskId != null && !it.isLocked }
             .groupBy { it.taskId!! }
             .mapValues { entry -> entry.value.firstOrNull()?.content ?: "" }
@@ -320,7 +321,8 @@ class TaskViewModel(
         val todayEnd = todayStart + (24 * 60 * 60 * 1000L) - 1
         val trimmed = query.trim()
 
-        val notesByTaskId = notes.filter { it.taskId != null && !it.isLocked }
+        // Only build the note search index when actually searching.
+        val notesByTaskId = if (trimmed.isEmpty()) emptyMap() else notes.filter { it.taskId != null && !it.isLocked }
             .groupBy { it.taskId!! }
             .mapValues { entry ->
                 entry.value.joinToString(" ") { "${it.title} ${it.content}" }

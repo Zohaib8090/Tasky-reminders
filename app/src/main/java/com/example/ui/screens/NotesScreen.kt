@@ -467,7 +467,7 @@ fun NotesScreen(
             ) { note ->
                 val bg = noteColors.getOrElse(note.colorIndex % noteColors.size) { noteColors[0] }
                 val linkedTask = note.taskId?.let { taskMap[it] }
-                val timeFormat = SimpleDateFormat("MMM d", Locale.getDefault())
+                val timeFormat = remember { SimpleDateFormat("MMM d", Locale.getDefault()) }
 
                 Card(
                     shape = RoundedCornerShape(24.dp),

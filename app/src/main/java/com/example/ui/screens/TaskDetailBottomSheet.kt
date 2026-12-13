@@ -111,7 +111,7 @@ fun TaskDetailBottomSheet(
 
     val dateFormat = SimpleDateFormat("EEEE, MMM d, yyyy", Locale.getDefault())
     val formattedDate = dateFormat.format(Date(task.dueDate))
-    val checklistItems = ChecklistItem.decodeList(task.checklistJson)
+    val checklistItems = remember(task.checklistJson) { ChecklistItem.decodeList(task.checklistJson) }
 
     if (showDeleteConfirmation) {
         AlertDialog(
