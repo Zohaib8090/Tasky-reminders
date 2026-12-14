@@ -68,7 +68,7 @@ WorkManager (12h) ──> TaskSyncWorker
 ## Resources & config
 - `AndroidManifest.xml` — permissions: POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, USE_EXACT_ALARM, VIBRATE, RECORD_AUDIO, RECEIVE_BOOT_COMPLETED; one activity, two non-exported receivers.
 - `res/` — launcher icons, `ic_tasknest_icon.jpg`, two sample images, colors/strings/themes, backup/data-extraction rules.
-- `gradle/libs.versions.toml` — version catalog. Notable deps: Compose BOM 2024.09.00, Room 2.7.0, WorkManager 2.9.1, Navigation Compose, Coil, Retrofit/OkHttp/Moshi, Firebase BOM 34.17.0 (`firebase-ai`, App Check).
+- `gradle/libs.versions.toml` — version catalog. Notable deps: Compose BOM 2024.09.00, Room 2.7.0, WorkManager 2.9.1, Navigation Compose, Coil, Retrofit/OkHttp/Moshi, Firebase BOM 34.17.0 (Analytics + Crashlytics only).
 - `.env.example` — `GEMINI_API_KEY` placeholder (commented out). `metadata.json` declares server-side Gemini capability.
 
 ## Tests (`app/src/test`, `app/src/androidTest`)
@@ -79,7 +79,7 @@ WorkManager (12h) ──> TaskSyncWorker
 Builds on push/PR to main/master, tags `v*`, or manual dispatch (debug/release/both). Generates/restores `debug.keystore`; release requires `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` secrets. Uploads APKs as artifacts; publishes a GitHub Release on `v*` tags. No test or lint step.
 
 ## Observations
-- Firebase AI, Retrofit/Moshi, OkHttp, Navigation Compose are declared but unused in source (no Gemini/network code yet); `google-services` plugin only warns if `google-services.json` is missing.
+- Retrofit/Moshi, OkHttp, Navigation Compose are declared but unused in source (no Gemini/network code yet); `google-services` plugin only warns if `google-services.json` is missing.
 - Release build has minification disabled.
 - Checklist/attachment "JSON" columns actually use a custom delimiter format; content containing `|||` or the separator would corrupt decoding (newlines are stripped on encode).
 - `NoteEditorScreen`, `AddTaskBottomSheet`, `SettingsScreen`, `TaskDetailBottomSheet` are very large single composables — candidates for splitting.

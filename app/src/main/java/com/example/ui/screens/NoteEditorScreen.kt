@@ -1610,18 +1610,21 @@ private fun AudioAttachmentCard(
                 val player = MediaPlayer()
                 mediaPlayer = player
                 player.isLooping = false
-                val isSample = attachment.uriOrUrl.startsWith("sample://")
-                if (isSample) {
-                    player.setDataSource(AudioHelper.getOrCreateSampleAudioFile(context).absolutePath)
-                } else {
-                    val localFile = File(attachment.uriOrUrl)
-                    if (localFile.exists()) {
-                        player.setDataSource(localFile.absolutePath)
+                // Opening the file and prepare() block on I/O, so they must not run on the main thread
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val isSample = attachment.uriOrUrl.startsWith("sample://")
+                    if (isSample) {
+                        player.setDataSource(AudioHelper.getOrCreateSampleAudioFile(context).absolutePath)
                     } else {
-                        player.setDataSource(context, Uri.parse(attachment.uriOrUrl))
+                        val localFile = File(attachment.uriOrUrl)
+                        if (localFile.exists()) {
+                            player.setDataSource(localFile.absolutePath)
+                        } else {
+                            player.setDataSource(context, Uri.parse(attachment.uriOrUrl))
+                        }
                     }
+                    player.prepare()
                 }
-                player.prepare()
                 totalDurationMs = maxOf(1, player.duration)
                 player.setOnCompletionListener {
                     playbackProgress = 0f
